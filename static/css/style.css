@@ -1,0 +1,12 @@
+:root {
+  --rescue-green: #198754;
+  --rescue-orange: #f4a261;
+  --rescue-dark: #343a40;
+}
+body { background: #f7faf8; color: var(--rescue-dark); }
+.rescue-navbar { background: var(--rescue-green); }
+.rescue-primary { background: var(--rescue-green); border-color: var(--rescue-green); color: white; }
+.rescue-primary:hover, .rescue-primary:focus { background: #146c43; border-color: #146c43; color: white; }
+.btn-accent { background: var(--rescue-orange); border-color: var(--rescue-orange); color: #2f2925; }
+.account-card, .dashboard-card { border: 0; border-top: 4px solid var(--rescue-orange); }
+.form-control { min-height: 42px; }

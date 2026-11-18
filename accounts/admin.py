@@ -1,0 +1,27 @@
+from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+
+from .models import User
+
+
+@admin.register(User)
+class CustomUserAdmin(UserAdmin):
+    model = User
+    list_display = ('email', 'full_name', 'role', 'is_active', 'is_staff')
+    list_filter = ('role', 'is_active', 'is_staff')
+    ordering = ('email',)
+    search_fields = ('email', 'full_name')
+
+    fieldsets = (
+        (None, {'fields': ('email', 'password')}),
+        ('Personal information', {'fields': ('full_name', 'contact_number')}),
+        ('Role and permissions', {'fields': ('role', 'is_active', 'is_staff', 'is_superuser', 'groups', 'user_permissions')}),
+        ('Important dates', {'fields': ('last_login', 'date_created')}),
+    )
+    readonly_fields = ('date_created',)
+    add_fieldsets = (
+        (None, {
+            'classes': ('wide',),
+            'fields': ('email', 'full_name', 'role', 'password1', 'password2'),
+        }),
+    )

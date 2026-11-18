@@ -1,0 +1,17 @@
+# Python and Django
+venv/
+.env
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Logs and test output
+*.log
+.coverage
+htmlcov/

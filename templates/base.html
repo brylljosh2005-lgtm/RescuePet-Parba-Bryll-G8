@@ -15,6 +15,7 @@
         {% if user.is_authenticated %}
         <div class="d-flex align-items-center gap-2">
             <a class="btn btn-outline-light btn-sm" href="{% url 'dashboard_redirect' %}">Dashboard</a>
+            <a class="btn btn-outline-light btn-sm" href="{% url 'profile' %}">Profile</a>
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
                 <button class="btn btn-accent btn-sm" type="submit">Logout</button>

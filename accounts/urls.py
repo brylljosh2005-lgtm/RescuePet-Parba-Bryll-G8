@@ -10,4 +10,5 @@ urlpatterns = [
     path('dashboard/', views.dashboard_redirect, name='dashboard_redirect'),
     path('dashboard/community/', views.community_dashboard, name='community_dashboard'),
     path('dashboard/rescuer/', views.rescuer_dashboard, name='rescuer_dashboard'),
+    path('profile/', views.profile, name='profile'),
 ]

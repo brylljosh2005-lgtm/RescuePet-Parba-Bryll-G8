@@ -61,3 +61,26 @@ class AccountFeatureTests(TestCase):
         self.assertRedirects(self.client.get(reverse('dashboard_redirect')), reverse('rescuer_dashboard'))
         self.assertContains(self.client.get(reverse('rescuer_dashboard')), 'Rescuer')
         self.assertRedirects(self.client.get(reverse('community_dashboard')), reverse('rescuer_dashboard'))
+
+    def test_profile_update_is_limited_to_the_signed_in_user(self):
+        user = User.objects.create_user('profile@example.com', 'Profile User', 'StrongPass123!')
+        other = User.objects.create_user('other@example.com', 'Other User', 'StrongPass123!')
+        self.client.force_login(user)
+
+        response = self.client.post(reverse('profile'), {
+            'full_name': 'Updated Name',
+            'email': other.email,
+            'contact_number': '09999999999',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'already exists')
+
+        response = self.client.post(reverse('profile'), {
+            'full_name': 'Updated Name',
+            'email': 'profile@example.com',
+            'contact_number': '09999999999',
+        })
+        self.assertRedirects(response, reverse('profile'))
+        user.refresh_from_db()
+        self.assertEqual(user.full_name, 'Updated Name')
+        self.assertEqual(user.contact_number, '09999999999')

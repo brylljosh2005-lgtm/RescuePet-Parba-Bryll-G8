@@ -11,12 +11,15 @@
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark rescue-navbar">
     <div class="container">
-        <a class="navbar-brand fw-bold" href="{% url 'register' %}">Rescue Pet</a>
+        <a class="navbar-brand fw-bold" href="{% if user.is_authenticated %}{% url 'dashboard_redirect' %}{% else %}{% url 'register' %}{% endif %}">Rescue Pet</a>
         {% if user.is_authenticated %}
-        <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button class="btn btn-accent btn-sm" type="submit">Logout</button>
-        </form>
+        <div class="d-flex align-items-center gap-2">
+            <a class="btn btn-outline-light btn-sm" href="{% url 'dashboard_redirect' %}">Dashboard</a>
+            <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="btn btn-accent btn-sm" type="submit">Logout</button>
+            </form>
+        </div>
         {% else %}
         <a class="btn btn-outline-light btn-sm" href="{% url 'login' %}">Log in</a>
         {% endif %}

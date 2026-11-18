@@ -44,6 +44,20 @@ class AccountFeatureTests(TestCase):
             'email': user.email,
             'password': 'StrongPass123!',
         })
-        self.assertRedirects(response, reverse('home'))
+        self.assertRedirects(response, reverse('dashboard_redirect'))
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))
+
+    def test_role_dashboard_redirects_users_to_their_own_dashboard(self):
+        community = User.objects.create_user('community@example.com', 'Community User', 'StrongPass123!')
+        rescuer = User.objects.create_user('rescuer@example.com', 'Rescuer User', 'StrongPass123!', role=User.Role.RESCUER)
+
+        self.client.force_login(community)
+        self.assertRedirects(self.client.get(reverse('dashboard_redirect')), reverse('community_dashboard'))
+        self.assertContains(self.client.get(reverse('community_dashboard')), 'Community Member')
+        self.assertRedirects(self.client.get(reverse('rescuer_dashboard')), reverse('community_dashboard'))
+
+        self.client.force_login(rescuer)
+        self.assertRedirects(self.client.get(reverse('dashboard_redirect')), reverse('rescuer_dashboard'))
+        self.assertContains(self.client.get(reverse('rescuer_dashboard')), 'Rescuer')
+        self.assertRedirects(self.client.get(reverse('community_dashboard')), reverse('rescuer_dashboard'))

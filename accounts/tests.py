@@ -30,3 +30,20 @@ class AccountFeatureTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'already exists')
+
+    def test_login_rejects_invalid_password_and_logout_ends_session(self):
+        user = User.objects.create_user('member@example.com', 'Test Member', 'StrongPass123!')
+        response = self.client.post(reverse('login'), {
+            'email': user.email,
+            'password': 'WrongPassword123!',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Incorrect email address or password')
+
+        response = self.client.post(reverse('login'), {
+            'email': user.email,
+            'password': 'StrongPass123!',
+        })
+        self.assertRedirects(response, reverse('home'))
+        response = self.client.post(reverse('logout'))
+        self.assertRedirects(response, reverse('home'))

@@ -1,24 +1,39 @@
 {% extends 'base.html' %}
 {% block title %}Login | Rescue Pet{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-6 col-lg-4">
-    <div class="card account-card shadow-sm"><div class="card-body p-4">
-      <h1 class="h3 mb-3">Log in</h1>
+<div class="auth-layout">
+  <section class="auth-aside auth-aside-login">
+    <div class="auth-aside-content">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> A community that cares</span>
+      <h1 class="auth-headline">A little care can change everything.</h1>
+      <p class="auth-description">Welcome back to a community making life safer and brighter for animals.</p>
+      <div class="auth-note">
+        <span class="auth-note-icon" aria-hidden="true">01</span>
+        <span>Small acts of kindness make a lasting difference.</span>
+      </div>
+    </div>
+    <span class="aside-orbit aside-orbit-one" aria-hidden="true"></span>
+    <span class="aside-orbit aside-orbit-two" aria-hidden="true"></span>
+  </section>
+  <section class="auth-panel">
+    <div class="auth-form-wrap">
+      <span class="form-kicker">Your account</span>
+      <h2 class="form-heading">Welcome back</h2>
+      <p class="form-intro">Log in to continue to your Rescue Pet dashboard.</p>
       <form method="post">
         {% csrf_token %}
         <div class="mb-3">
-          <label class="form-label" for="email">Email Address</label>
-          <input class="form-control" id="email" name="email" type="email" required>
+          <label class="form-label" for="email">Email address</label>
+          <input class="form-control" id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
         </div>
-        <div class="mb-3">
+        <div class="mb-4">
           <label class="form-label" for="password">Password</label>
-          <input class="form-control" id="password" name="password" type="password" required>
+          <input class="form-control" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
         </div>
-        <button class="btn rescue-primary w-100" type="submit">Log in</button>
+        <button class="btn rescue-primary w-100 auth-submit" type="submit">Log in to your account <span aria-hidden="true">&rarr;</span></button>
       </form>
-      <p class="text-center mt-3 mb-0">No account? <a href="{% url 'register' %}">Register</a></p>
-    </div></div>
-  </div>
+      <p class="auth-switch">New to Rescue Pet? <a href="{% url 'register' %}">Create an account</a></p>
+    </div>
+  </section>
 </div>
 {% endblock %}

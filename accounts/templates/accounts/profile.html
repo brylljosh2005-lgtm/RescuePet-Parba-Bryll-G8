@@ -1,11 +1,23 @@
 {% extends 'base.html' %}
 {% block title %}Profile | Rescue Pet{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-8 col-lg-6">
-    <div class="card account-card shadow-sm"><div class="card-body p-4">
-      <h1 class="h3 mb-3">My Profile</h1>
-      <p class="text-muted">Role: <strong>{{ user.get_role_display }}</strong></p>
+<div class="profile-layout">
+  <section class="profile-summary">
+    <div class="profile-avatar" aria-hidden="true">{{ user.full_name|first|upper }}</div>
+    <span class="profile-label">Your account</span>
+    <h1>{{ user.full_name }}</h1>
+    <p class="profile-email">{{ user.email }}</p>
+    <span class="role-badge">{{ user.get_role_display }}</span>
+    <p class="profile-summary-note">Keep your details up to date so your Rescue Pet account is always ready when you need it.</p>
+  </section>
+  <section class="profile-panel">
+    <div class="profile-panel-heading">
+      <div>
+        <span class="form-kicker">Personal details</span>
+        <h2 class="form-heading">Edit your profile</h2>
+        <p class="form-intro">Update the information connected to your account.</p>
+      </div>
+    </div>
       <form method="post">
         {% csrf_token %}
         {% for field in form %}
@@ -15,10 +27,11 @@
             {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
         {% endfor %}
-        <button class="btn rescue-primary" type="submit">Save Changes</button>
-        <a class="btn btn-outline-secondary" href="{% url 'dashboard_redirect' %}">Back to Dashboard</a>
+        <div class="d-flex flex-wrap gap-2 pt-2">
+          <button class="btn rescue-primary auth-submit" type="submit">Save changes <span aria-hidden="true">&rarr;</span></button>
+          <a class="btn btn-outline-secondary auth-submit" href="{% url 'dashboard_redirect' %}">Back to dashboard</a>
+        </div>
       </form>
-    </div></div>
-  </div>
+  </section>
 </div>
 {% endblock %}

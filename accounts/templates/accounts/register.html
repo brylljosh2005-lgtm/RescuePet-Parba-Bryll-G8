@@ -1,10 +1,25 @@
 {% extends 'base.html' %}
 {% block title %}Register | Rescue Pet{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-  <div class="col-md-7 col-lg-5">
-    <div class="card account-card shadow-sm"><div class="card-body p-4">
-      <h1 class="h3 mb-3">Create an account</h1>
+<div class="auth-layout">
+  <section class="auth-aside auth-aside-register">
+    <div class="auth-aside-content">
+      <span class="eyebrow"><span class="eyebrow-dot"></span> Be part of the good</span>
+      <h1 class="auth-headline">Join a community with a big heart.</h1>
+      <p class="auth-description">Create your account and take your first step toward helping animals in your community.</p>
+      <div class="auth-note">
+        <span class="auth-note-icon" aria-hidden="true">02</span>
+        <span>Your journey starts with a simple hello.</span>
+      </div>
+    </div>
+    <span class="aside-orbit aside-orbit-one" aria-hidden="true"></span>
+    <span class="aside-orbit aside-orbit-two" aria-hidden="true"></span>
+  </section>
+  <section class="auth-panel">
+    <div class="auth-form-wrap">
+      <span class="form-kicker">Get started</span>
+      <h2 class="form-heading">Create your account</h2>
+      <p class="form-intro">A few details are all we need to get you started.</p>
       <form method="post" novalidate>
         {% csrf_token %}
         {% for field in form %}
@@ -14,9 +29,10 @@
             {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
         {% endfor %}
-        <button class="btn rescue-primary w-100" type="submit">Register</button>
+        <button class="btn rescue-primary w-100 auth-submit" type="submit">Create account <span aria-hidden="true">&rarr;</span></button>
       </form>
-    </div></div>
-  </div>
+      <p class="auth-switch">Already have an account? <a href="{% url 'login' %}">Log in</a></p>
+    </div>
+  </section>
 </div>
 {% endblock %}

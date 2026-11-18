@@ -10,15 +10,21 @@
 </head>
 <body>
 <nav class="navbar navbar-expand-lg navbar-dark rescue-navbar">
-    <div class="container">
-        <a class="navbar-brand fw-bold" href="{% if user.is_authenticated %}{% url 'dashboard_redirect' %}{% else %}{% url 'register' %}{% endif %}">Rescue Pet</a>
+    <div class="container py-2">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% if user.is_authenticated %}{% url 'dashboard_redirect' %}{% else %}{% url 'login' %}{% endif %}">
+            <span class="brand-mark" aria-hidden="true">RP</span>
+            <span class="brand-copy">
+                <span class="brand-name">Rescue Pet</span>
+                <span class="brand-caption">Community animal care</span>
+            </span>
+        </a>
         {% if user.is_authenticated %}
         <div class="d-flex align-items-center gap-2">
-            <a class="btn btn-outline-light btn-sm" href="{% url 'dashboard_redirect' %}">Dashboard</a>
-            <a class="btn btn-outline-light btn-sm" href="{% url 'profile' %}">Profile</a>
+            <a class="nav-link" href="{% url 'dashboard_redirect' %}">Dashboard</a>
+            <a class="btn btn-outline-light btn-sm nav-action" href="{% url 'profile' %}">My profile</a>
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}
-                <button class="btn btn-accent btn-sm" type="submit">Logout</button>
+                <button class="btn btn-accent btn-sm nav-action" type="submit">Log out</button>
             </form>
         </div>
         {% else %}
@@ -26,14 +32,20 @@
         {% endif %}
     </div>
 </nav>
-<main class="container py-4">
+<main class="container page-shell py-4 py-lg-5">
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %}" role="alert">{{ message }}</div>
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} site-alert shadow-sm" role="alert">{{ message }}</div>
         {% endfor %}
     {% endif %}
     {% block content %}{% endblock %}
 </main>
+<footer class="site-footer">
+    <div class="container d-flex flex-column flex-sm-row justify-content-between gap-1">
+        <span>Rescue Pet <span aria-hidden="true">&middot;</span> Community animal care</span>
+        <span>Every act of care matters.</span>
+    </div>
+</footer>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Report #{{ report.pk }} | Rescue Pet{% endblock %}
+{% block content %}
+<section class="report-detail-layout">
+  <article class="report-detail-main">
+    <div class="report-detail-heading">
+      <div>
+        <span class="form-kicker">Animal report</span>
+        <h1>Report #{{ report.pk }}</h1>
+      </div>
+      <span class="report-status status-large">{{ report.rescue_case.status.name }}</span>
+    </div>
+    <div class="photo-gallery">
+      {% for photo in report.photos.all %}
+      <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+        <img src="{{ photo.image.url }}" alt="Animal photo {{ forloop.counter }}">
+      </a>
+      {% endfor %}
+    </div>
+    <dl class="report-facts">
+      <div><dt>Category</dt><dd>{{ report.category.name }}</dd></div>
+      <div><dt>Breed / appearance</dt><dd>{{ report.breed|default:"Not specified" }}</dd></div>
+      <div><dt>Condition</dt><dd>{{ report.animal_condition }}</dd></div>
+      <div><dt>Barangay</dt><dd>{{ report.barangay.name }}</dd></div>
+      <div><dt>Location detail</dt><dd>{{ report.location_detail }}</dd></div>
+      <div><dt>Submitted</dt><dd>{{ report.reported_at|date:"M d, Y, P" }}</dd></div>
+    </dl>
+    <div class="report-description">
+      <h2>Description</h2>
+      <p>{{ report.description|linebreaksbr }}</p>
+    </div>
+  </article>
+  <aside class="report-detail-actions">
+    <span class="form-kicker">Actions</span>
+    <h2>Manage report</h2>
+    {% if report.rescue_case.status.name == 'Reported' %}
+    <a class="btn rescue-primary w-100 auth-submit" href="{% url 'report_edit' report.pk %}">Edit report</a>
+    <a class="btn btn-outline-danger w-100 auth-submit mt-2" href="{% url 'report_cancel' report.pk %}">Cancel report</a>
+    {% else %}
+    <p class="text-muted">This report can no longer be edited or cancelled because its case status changed.</p>
+    {% endif %}
+    <a class="btn btn-outline-secondary w-100 auth-submit mt-2" href="{% url 'report_list' %}">Back to My Reports</a>
+  </aside>
+</section>
+{% endblock %}

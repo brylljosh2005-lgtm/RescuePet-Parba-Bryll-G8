@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}{% if is_edit %}Edit Report{% else %}Create Report{% endif %} | Rescue Pet{% endblock %}
+{% block content %}
+<div class="report-form-layout">
+  <section class="report-form-panel">
+    <span class="form-kicker">{% if is_edit %}Update report{% else %}Community report{% endif %}</span>
+    <h1 class="form-heading">{% if is_edit %}Edit Animal Report{% else %}Report an Animal{% endif %}</h1>
+    <p class="form-intro">Provide clear details to help a rescuer identify the animal and location.</p>
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        {% for error in form.non_field_errors %}<div class="text-danger mb-3">{{ error }}</div>{% endfor %}
+      {% endif %}
+      {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+      {% for field in form.visible_fields %}
+        {% if field.name != 'remove_photo_ids' %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        </div>
+        {% endif %}
+      {% endfor %}
+      {% if is_edit and report.photos.exists %}
+      <div class="existing-photo-section">
+        <label class="form-label">Existing photos</label>
+        <div class="existing-photo-grid">
+          {% for photo in report.photos.all %}
+          <label class="existing-photo" for="remove-photo-{{ photo.pk }}">
+            <img src="{{ photo.image.url }}" alt="Existing animal photo {{ photo.pk }}">
+            <span><input id="remove-photo-{{ photo.pk }}" class="photo-remove-check" type="checkbox" value="{{ photo.pk }}"> Remove</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="d-flex flex-wrap gap-2 pt-2">
+        <button class="btn rescue-primary auth-submit" type="submit">{% if is_edit %}Save changes{% else %}Submit report{% endif %}</button>
+        {% if is_edit %}
+        <a class="btn btn-outline-secondary auth-submit" href="{% url 'report_detail' report.pk %}">Cancel</a>
+        {% else %}
+        <a class="btn btn-outline-secondary auth-submit" href="{% url 'report_list' %}">Back to My Reports</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+  <aside class="report-form-aside">
+    <span class="form-kicker">Photo guidance</span>
+    <h2>Clear photos help</h2>
+    <ul>
+      <li>Upload 1 to 5 JPG, PNG, or WebP photos.</li>
+      <li>Maximum file size: 5 MB each.</li>
+      <li>Show the animal's appearance and the immediate location.</li>
+    </ul>
+  </aside>
+</div>
+<script>
+  document.querySelectorAll('.photo-remove-check').forEach(function (checkbox) {
+    checkbox.addEventListener('change', function () {
+      var removeField = document.querySelector('[name="remove_photo_ids"]');
+      var selected = Array.from(document.querySelectorAll('.photo-remove-check:checked'))
+        .map(function (item) { return item.value; });
+      removeField.value = selected.join(',');
+    });
+  });
+</script>
+{% endblock %}

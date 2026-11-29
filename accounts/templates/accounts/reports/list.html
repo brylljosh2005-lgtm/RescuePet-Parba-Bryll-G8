@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}My Reports | Rescue Pet{% endblock %}
+{% block content %}
+<section class="report-page-heading">
+  <div>
+    <span class="form-kicker">Community reports</span>
+    <h1>My Reports</h1>
+  </div>
+  <a class="btn rescue-primary auth-submit" href="{% url 'report_create' %}">Add new report</a>
+</section>
+{% if reports %}
+<div class="report-grid">
+  {% for report in reports %}
+  <article class="report-card">
+    {% with photo=report.photos.all|first %}
+      {% if photo %}
+      <img class="report-card-image" src="{{ photo.image.url }}" alt="Animal in report {{ report.pk }}">
+      {% else %}
+      <div class="report-card-image report-card-placeholder">RP</div>
+      {% endif %}
+    {% endwith %}
+    <div class="report-card-body">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div>
+          <span class="report-status">{{ report.rescue_case.status.name }}</span>
+          <h2>Report #{{ report.pk }} - {{ report.category.name }}</h2>
+        </div>
+      </div>
+      <p class="report-card-meta">{{ report.animal_condition }} · {{ report.barangay.name }}</p>
+      <p class="report-card-description">{{ report.description|truncatewords:20 }}</p>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_detail' report.pk %}">View</a>
+        {% if report.rescue_case.status.name == 'Reported' %}
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'report_edit' report.pk %}">Edit</a>
+        <a class="btn btn-outline-danger btn-sm" href="{% url 'report_cancel' report.pk %}">Cancel</a>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="empty-state">
+  <span class="empty-state-mark">RP</span>
+  <h2>No reports yet</h2>
+  <p>Submit the first report to help an animal in your community.</p>
+  <a class="btn rescue-primary auth-submit" href="{% url 'report_create' %}">Create a report</a>
+</section>
+{% endif %}
+{% endblock %}

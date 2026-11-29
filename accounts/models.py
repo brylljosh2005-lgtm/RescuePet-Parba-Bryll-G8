@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
+from django.db.models import Q
 
 
 class UserManager(BaseUserManager):
@@ -42,3 +43,121 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def __str__(self):
         return self.full_name
+
+
+class AnimalCategory(models.Model):
+    name = models.CharField(max_length=30, unique=True)
+
+    class Meta:
+        ordering = ('name',)
+        verbose_name_plural = 'animal categories'
+
+    def __str__(self):
+        return self.name
+
+
+class Barangay(models.Model):
+    name = models.CharField(max_length=80, unique=True)
+
+    class Meta:
+        ordering = ('name',)
+        verbose_name_plural = 'barangays'
+
+    def __str__(self):
+        return self.name
+
+
+class CaseStatus(models.Model):
+    name = models.CharField(max_length=20, unique=True)
+    sequence_no = models.PositiveSmallIntegerField(unique=True)
+
+    class Meta:
+        ordering = ('sequence_no',)
+        verbose_name_plural = 'case statuses'
+
+    def __str__(self):
+        return self.name
+
+
+class AnimalReport(models.Model):
+    class Condition(models.TextChoices):
+        STRAY = 'Stray', 'Stray'
+        ABANDONED = 'Abandoned', 'Abandoned'
+        LOST = 'Lost', 'Lost'
+        INJURED = 'Injured', 'Injured'
+
+    reporter = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='animal_reports',
+    )
+    category = models.ForeignKey(
+        AnimalCategory,
+        on_delete=models.PROTECT,
+        related_name='animal_reports',
+    )
+    barangay = models.ForeignKey(
+        Barangay,
+        on_delete=models.PROTECT,
+        related_name='animal_reports',
+    )
+    breed = models.CharField(max_length=50, blank=True)
+    animal_condition = models.CharField(
+        max_length=20,
+        choices=Condition.choices,
+    )
+    description = models.TextField()
+    location_detail = models.CharField(max_length=200)
+    reported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-reported_at',)
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(animal_condition__in=[
+                    'Stray', 'Abandoned', 'Lost', 'Injured',
+                ]),
+                name='animal_report_valid_condition',
+            ),
+        ]
+
+    def __str__(self):
+        return f'Report #{self.pk} - {self.category}'
+
+
+class ReportPhoto(models.Model):
+    report = models.ForeignKey(
+        AnimalReport,
+        on_delete=models.CASCADE,
+        related_name='photos',
+    )
+    image = models.ImageField(upload_to='animal_reports/%Y/%m/')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('uploaded_at',)
+
+    def __str__(self):
+        return f'Photo #{self.pk} for Report #{self.report_id}'
+
+
+class RescueCase(models.Model):
+    report = models.OneToOneField(
+        AnimalReport,
+        on_delete=models.CASCADE,
+        related_name='rescue_case',
+    )
+    status = models.ForeignKey(
+        CaseStatus,
+        on_delete=models.PROTECT,
+        related_name='rescue_cases',
+    )
+    handler = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        related_name='handled_rescue_cases',
+        null=True,
+        blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)

@@ -1,6 +1,6 @@
 # Rescue Pet
 
-Django account application for the Rescue Pet community animal rescue project. Phase 1 implements registration, login/logout, role-based dashboards, and profile management only.
+Rescue Pet is a Django full-stack community animal rescue and adoption coordination application. It uses Django Authentication, Django templates, and Supabase PostgreSQL. This phase implements account management and F-03 Animal Report Management.
 
 ## Requirements
 
@@ -10,6 +10,7 @@ Django account application for the Rescue Pet community animal rescue project. P
 - psycopg
 - dj-database-url
 - python-dotenv
+- Pillow
 
 ## Setup on Windows
 
@@ -32,6 +33,48 @@ python manage.py runserver
 Open <http://127.0.0.1:8000/>.
 
 Use Django administration at <http://127.0.0.1:8000/admin/> to assign the **Rescuer** role to an authorized account. Public registration always creates a Community Member.
+
+## Animal Report Management
+
+Authenticated Community Members can create, view, edit, and cancel their own animal reports. A report contains an animal category, optional breed or appearance, condition, description, barangay, location detail, and one to five JPG, PNG, or WebP photos (maximum 5 MB each).
+
+The application automatically creates exactly one rescue case with the `Reported` status when a report is submitted. A Community Member may edit or cancel a report only while that case remains `Reported`. Ownership and role checks are enforced in Django views and database queries.
+
+The pilot lookup migration preloads:
+
+- Animal categories: Dog, Cat, Other
+- Placeholder barangays: three clearly labeled `Barangay Placeholder` entries until the real pilot barangays are added
+- Case statuses: Reported, Rescued, Fostered, Adopted
+
+Uploaded images are stored under `media/animal_reports/` in the local Django media directory. Update the media storage backend and environment configuration when moving files to Supabase Storage. Database records and photo relationships remain in PostgreSQL.
+
+## Supabase PostgreSQL
+
+Set `DATABASE_URL` to the Supabase PostgreSQL connection string, for example:
+
+```text
+postgresql://postgres.PROJECT_REF:DATABASE_PASSWORD@POOLER_HOST:5432/postgres
+```
+
+Do not commit `.env`. The settings use PostgreSQL only; the project does not define or require a SQLite database.
+
+After updating `.env`, apply migrations and run the server:
+
+```powershell
+venv\Scripts\python.exe manage.py migrate
+venv\Scripts\python.exe manage.py runserver
+```
+
+Open <http://127.0.0.1:8000/reports/> after logging in as a Community Member.
+
+## Git Branching Strategy
+
+- `main` is stable and must not receive direct commits.
+- `develop` integrates completed work before release.
+- `feature/animal-report-backend` contains models, migrations, forms, and report views.
+- `feature/animal-report-frontend` contains templates, navigation, styling, and frontend integration.
+- Merge feature branches into `develop` through pull requests.
+- Merge tested `develop` work into `main` through a pull request.
 
 ## Test
 

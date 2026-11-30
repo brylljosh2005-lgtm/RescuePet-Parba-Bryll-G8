@@ -21,6 +21,9 @@
         {% if user.is_authenticated %}
         <div class="d-flex align-items-center gap-2">
             <a class="nav-link" href="{% url 'dashboard_redirect' %}">Dashboard</a>
+            {% if user.role == 'community' %}
+            <a class="nav-link" href="{% url 'report_list' %}">My Reports</a>
+            {% endif %}
             <a class="btn btn-outline-light btn-sm nav-action" href="{% url 'profile' %}">My profile</a>
             <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}

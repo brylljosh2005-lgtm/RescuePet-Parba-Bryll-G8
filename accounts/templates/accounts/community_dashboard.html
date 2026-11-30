@@ -42,4 +42,22 @@
     </article>
   </div>
 </div>
+<div class="dashboard-section-heading mt-4">
+  <div>
+    <span class="form-kicker">Animal care</span>
+    <h2>Report management</h2>
+  </div>
+</div>
+<article class="overview-card">
+  <span class="overview-icon" aria-hidden="true">03</span>
+  <div>
+    <span class="overview-label">Community reports</span>
+    <h3>See an animal that needs help?</h3>
+    <p>Submit a report, attach photos, and track its rescue-case status.</p>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <a class="btn rescue-primary btn-sm" href="{% url 'report_create' %}">Add new report</a>
+      <a class="text-link align-self-center" href="{% url 'report_list' %}">View my reports <span aria-hidden="true">&rarr;</span></a>
+    </div>
+  </div>
+</article>
 {% endblock %}

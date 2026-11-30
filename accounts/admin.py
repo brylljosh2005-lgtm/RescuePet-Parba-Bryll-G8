@@ -1,7 +1,15 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import (
+    AnimalCategory,
+    AnimalReport,
+    Barangay,
+    CaseStatus,
+    ReportPhoto,
+    RescueCase,
+    User,
+)
 
 
 @admin.register(User)
@@ -25,3 +33,36 @@ class CustomUserAdmin(UserAdmin):
             'fields': ('email', 'full_name', 'role', 'password1', 'password2'),
         }),
     )
+
+
+@admin.register(AnimalCategory)
+class AnimalCategoryAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+
+
+@admin.register(Barangay)
+class BarangayAdmin(admin.ModelAdmin):
+    list_display = ('name',)
+
+
+@admin.register(CaseStatus)
+class CaseStatusAdmin(admin.ModelAdmin):
+    list_display = ('name', 'sequence_no')
+
+
+@admin.register(AnimalReport)
+class AnimalReportAdmin(admin.ModelAdmin):
+    list_display = ('id', 'reporter', 'category', 'barangay', 'animal_condition', 'reported_at')
+    list_filter = ('category', 'barangay', 'animal_condition')
+    search_fields = ('reporter__email', 'breed', 'description', 'location_detail')
+
+
+@admin.register(ReportPhoto)
+class ReportPhotoAdmin(admin.ModelAdmin):
+    list_display = ('id', 'report', 'uploaded_at')
+
+
+@admin.register(RescueCase)
+class RescueCaseAdmin(admin.ModelAdmin):
+    list_display = ('id', 'report', 'status', 'handler', 'created_at', 'updated_at')
+    list_filter = ('status',)

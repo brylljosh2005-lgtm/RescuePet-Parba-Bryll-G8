@@ -1,7 +1,17 @@
 from django.test import TestCase
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
+import base64
 
-from .models import User
+from .models import (
+    AnimalCategory,
+    AnimalReport,
+    Barangay,
+    CaseStatus,
+    RescueCase,
+    ReportPhoto,
+    User,
+)
 
 
 class AccountFeatureTests(TestCase):
@@ -44,7 +54,7 @@ class AccountFeatureTests(TestCase):
             'email': user.email,
             'password': 'StrongPass123!',
         })
-        self.assertRedirects(response, reverse('dashboard_redirect'))
+        self.assertRedirects(response, reverse('dashboard_redirect'), fetch_redirect_response=False)
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))
 
@@ -84,3 +94,138 @@ class AccountFeatureTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.full_name, 'Updated Name')
         self.assertEqual(user.contact_number, '09999999999')
+
+
+class AnimalReportFeatureTests(TestCase):
+    png_bytes = base64.b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+    )
+
+    def setUp(self):
+        self.member = User.objects.create_user(
+            'member@example.com',
+            'Test Member',
+            'StrongPass123!',
+        )
+        self.other = User.objects.create_user(
+            'other@example.com',
+            'Other Member',
+            'StrongPass123!',
+        )
+        self.rescuer = User.objects.create_user(
+            'rescuer@example.com',
+            'Test Rescuer',
+            'StrongPass123!',
+            role=User.Role.RESCUER,
+        )
+        self.category = AnimalCategory.objects.create(name='Test Dog')
+        self.barangay = Barangay.objects.create(name='Test Barangay')
+        self.reported = CaseStatus.objects.get(name='Reported')
+        CaseStatus.objects.get_or_create(
+            name='Rescued',
+            defaults={'sequence_no': 2},
+        )
+
+    def image(self, name='animal.png'):
+        return SimpleUploadedFile(
+            name,
+            self.png_bytes,
+            content_type='image/png',
+        )
+
+    def report_payload(self):
+        return {
+            'category': str(self.category.pk),
+            'breed': 'Mixed breed',
+            'animal_condition': 'Stray',
+            'description': 'A friendly animal near the main road.',
+            'barangay': str(self.barangay.pk),
+            'location_detail': 'Near the public market',
+        }
+
+    def test_create_requires_photo_and_creates_one_reported_case(self):
+        self.client.force_login(self.member)
+        response = self.client.post(
+            reverse('report_create'),
+            self.report_payload(),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'At least one animal photo is required')
+        self.assertFalse(AnimalReport.objects.exists())
+
+        payload = self.report_payload()
+        payload['photos'] = [self.image(), self.image('animal2.png')]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertEqual(response.status_code, 302)
+        report = AnimalReport.objects.get(reporter=self.member)
+        self.assertEqual(report.rescue_case.status.name, 'Reported')
+        self.assertEqual(report.photos.count(), 2)
+        self.assertEqual(RescueCase.objects.filter(report=report).count(), 1)
+
+    def test_report_cannot_have_more_than_five_photos(self):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['photos'] = [self.image(f'animal{i}.png') for i in range(6)]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'at most five animal photos')
+        self.assertFalse(AnimalReport.objects.exists())
+
+    def test_owner_can_edit_and_cancel_but_other_user_cannot(self):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['photos'] = [self.image()]
+        self.client.post(reverse('report_create'), payload)
+        report = AnimalReport.objects.get(reporter=self.member)
+
+        payload = self.report_payload()
+        payload['breed'] = 'Updated breed'
+        response = self.client.post(reverse('report_edit', args=[report.pk]), payload)
+        self.assertEqual(response.status_code, 302)
+        report.refresh_from_db()
+        self.assertEqual(report.breed, 'Updated breed')
+
+        self.client.force_login(self.other)
+        response = self.client.post(
+            reverse('report_edit', args=[report.pk]),
+            payload,
+        )
+        self.assertIn(response.status_code, (302, 404))
+        self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
+
+        self.client.force_login(self.member)
+        response = self.client.post(reverse('report_cancel', args=[report.pk]))
+        self.assertRedirects(response, reverse('report_list'))
+        self.assertFalse(AnimalReport.objects.filter(pk=report.pk).exists())
+
+    def test_edit_and_cancel_are_blocked_after_status_change(self):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['photos'] = [self.image()]
+        self.client.post(reverse('report_create'), payload)
+        report = AnimalReport.objects.get(reporter=self.member)
+        report.rescue_case.status = CaseStatus.objects.get(name='Rescued')
+        report.rescue_case.save()
+
+        response = self.client.get(reverse('report_edit', args=[report.pk]))
+        self.assertRedirects(
+            response,
+            reverse('report_detail', args=[report.pk]),
+        )
+        response = self.client.post(
+            reverse('report_cancel', args=[report.pk]),
+        )
+        self.assertRedirects(
+            response,
+            reverse('report_detail', args=[report.pk]),
+        )
+        self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
+
+    def test_logged_out_and_rescuer_cannot_access_report_routes(self):
+        self.client.logout()
+        response = self.client.get(reverse('report_list'))
+        self.assertEqual(response.status_code, 302)
+
+        self.client.force_login(self.rescuer)
+        response = self.client.get(reverse('report_list'))
+        self.assertRedirects(response, reverse('rescuer_dashboard'))

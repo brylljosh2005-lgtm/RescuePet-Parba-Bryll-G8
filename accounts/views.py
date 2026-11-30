@@ -182,7 +182,7 @@ def report_edit(request, pk):
         )
         if form.is_valid():
             with transaction.atomic():
-                locked_report = AnimalReport.objects.select_for_update().select_related(
+                locked_report = AnimalReport.objects.select_for_update(of=('self',)).select_related(
                     'rescue_case__status'
                 ).get(pk=report.pk)
                 if not report_is_editable(locked_report):
@@ -229,7 +229,7 @@ def report_cancel(request, pk):
         return redirect('report_detail', pk=report.pk)
     if request.method == 'POST':
         with transaction.atomic():
-            locked_report = AnimalReport.objects.select_for_update().select_related(
+            locked_report = AnimalReport.objects.select_for_update(of=('self',)).select_related(
                 'rescue_case__status'
             ).get(pk=report.pk)
             if not report_is_editable(locked_report):

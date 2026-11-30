@@ -1,6 +1,30 @@
 from django.db import migrations
 
 
+CEBU_CITY_BARANGAYS = (
+    'Apas',
+    'Banilad',
+    'Basak Pardo',
+    'Basak San Nicolas',
+    'Capitol Site',
+    'Duljo Fatima',
+    'Ermita',
+    'Guadalupe',
+    'Kamputhaw',
+    'Kasambagan',
+    'Labangon',
+    'Lahug',
+    'Mabolo',
+    'Mambaling',
+    'Pardo',
+    'Punta Princesa',
+    'Sambag I',
+    'Sambag II',
+    'Talamban',
+    'Tisa',
+)
+
+
 def seed_lookup_data(apps, schema_editor):
     AnimalCategory = apps.get_model('accounts', 'AnimalCategory')
     Barangay = apps.get_model('accounts', 'Barangay')
@@ -9,11 +33,9 @@ def seed_lookup_data(apps, schema_editor):
     for name in ('Dog', 'Cat', 'Other'):
         AnimalCategory.objects.get_or_create(name=name)
 
-    for name in (
-        'Barangay Placeholder 1',
-        'Barangay Placeholder 2',
-        'Barangay Placeholder 3',
-    ):
+    Barangay.objects.filter(name__startswith='Barangay Placeholder ').delete()
+
+    for name in CEBU_CITY_BARANGAYS:
         Barangay.objects.get_or_create(name=name)
 
     for sequence_no, name in enumerate(
@@ -35,7 +57,7 @@ def remove_lookup_data(apps, schema_editor):
         name__in=('Dog', 'Cat', 'Other')
     ).delete()
     Barangay.objects.filter(
-        name__startswith='Barangay Placeholder '
+        name__in=CEBU_CITY_BARANGAYS
     ).delete()
     CaseStatus.objects.filter(
         name__in=('Reported', 'Rescued', 'Fostered', 'Adopted')

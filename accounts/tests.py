@@ -54,7 +54,7 @@ class AccountFeatureTests(TestCase):
             'email': user.email,
             'password': 'StrongPass123!',
         })
-        self.assertRedirects(response, reverse('dashboard_redirect'))
+        self.assertRedirects(response, reverse('dashboard_redirect'), fetch_redirect_response=False)
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))
 

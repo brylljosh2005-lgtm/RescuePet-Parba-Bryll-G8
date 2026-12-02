@@ -76,10 +76,20 @@ Open <http://127.0.0.1:8000/reports/> after logging in as a Community Member.
 - Merge feature branches into `develop` through pull requests.
 - Merge tested `develop` work into `main` through a pull request.
 
-## Test
+## Running tests
+
+Run the test suite from the repository root with the virtual environment active and a valid `DATABASE_URL` configured in `.env`:
 
 ```powershell
 python manage.py test
 ```
+
+On Windows, you can invoke the virtual-environment interpreter directly:
+
+```powershell
+.\venv\Scripts\python.exe manage.py test
+```
+
+Django creates a PostgreSQL test database, so the configured database user must be allowed to create databases. If the test database already exists and you want to reuse it, run `python manage.py test --keepdb`.
 
 Do not commit `.env` or database credentials.

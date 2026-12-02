@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.core.files.uploadedfile import SimpleUploadedFile
 import base64
@@ -55,6 +55,8 @@ class AccountFeatureTests(TestCase):
             'password': 'StrongPass123!',
         })
         self.assertRedirects(response, reverse('dashboard_redirect'), fetch_redirect_response=False)
+        response = self.client.get(reverse('logout'))
+        self.assertEqual(response.status_code, 405)
         response = self.client.post(reverse('logout'))
         self.assertRedirects(response, reverse('home'))
 
@@ -143,6 +145,14 @@ class AnimalReportFeatureTests(TestCase):
             'location_detail': 'Near the public market',
         }
 
+    def create_report(self):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['photos'] = [self.image()]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertEqual(response.status_code, 302)
+        return AnimalReport.objects.get(reporter=self.member)
+
     def test_create_requires_photo_and_creates_one_reported_case(self):
         self.client.force_login(self.member)
         response = self.client.post(
@@ -171,6 +181,39 @@ class AnimalReportFeatureTests(TestCase):
         self.assertContains(response, 'at most five animal photos')
         self.assertFalse(AnimalReport.objects.exists())
 
+    def test_report_rejects_unknown_category_and_barangay_choices(self):
+        self.client.force_login(self.member)
+        for field in ('category', 'barangay'):
+            payload = self.report_payload()
+            payload[field] = '999999'
+            payload['photos'] = [self.image(f'{field}.png')]
+            response = self.client.post(reverse('report_create'), payload)
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(AnimalReport.objects.exists())
+
+    def test_report_rejects_invalid_lengths_and_malformed_image_content(self):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['description'] = 'Too short'
+        payload['photos'] = [self.image()]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'at least 10 characters')
+        self.assertFalse(AnimalReport.objects.exists())
+
+        payload = self.report_payload()
+        payload['photos'] = [
+            SimpleUploadedFile(
+                'animal.png',
+                b'not an image',
+                content_type='image/png',
+            ),
+        ]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'not a valid JPEG, PNG, or WebP image')
+        self.assertFalse(AnimalReport.objects.exists())
+
     def test_owner_can_edit_and_cancel_but_other_user_cannot(self):
         self.client.force_login(self.member)
         payload = self.report_payload()
@@ -190,13 +233,76 @@ class AnimalReportFeatureTests(TestCase):
             reverse('report_edit', args=[report.pk]),
             payload,
         )
-        self.assertIn(response.status_code, (302, 404))
+        self.assertEqual(response.status_code, 404)
         self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
 
         self.client.force_login(self.member)
+        response = self.client.get(reverse('report_cancel', args=[report.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'This will permanently delete the report')
+        self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
         response = self.client.post(reverse('report_cancel', args=[report.pk]))
         self.assertRedirects(response, reverse('report_list'))
         self.assertFalse(AnimalReport.objects.filter(pk=report.pk).exists())
+
+    def test_unauthenticated_user_is_redirected_from_report_list(self):
+        response = self.client.get(reverse('report_list'))
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(
+            response.url,
+            f'{reverse("login")}?next={reverse("report_list")}',
+        )
+
+    def test_rescuer_cannot_create_community_animal_reports(self):
+        self.client.force_login(self.rescuer)
+        payload = self.report_payload()
+        payload['photos'] = [self.image()]
+        response = self.client.post(reverse('report_create'), payload)
+        self.assertRedirects(response, reverse('rescuer_dashboard'))
+        self.assertFalse(AnimalReport.objects.exists())
+
+    def test_another_community_member_gets_404_for_report_detail(self):
+        report = self.create_report()
+        self.client.force_login(self.other)
+        response = self.client.get(reverse('report_detail', args=[report.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_report_cancellation_changes_data_only_on_post(self):
+        report = self.create_report()
+        cancel_url = reverse('report_cancel', args=[report.pk])
+
+        response = self.client.get(cancel_url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
+
+        response = self.client.put(cancel_url)
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(AnimalReport.objects.filter(pk=report.pk).exists())
+
+        response = self.client.post(cancel_url)
+        self.assertRedirects(response, reverse('report_list'))
+        self.assertFalse(AnimalReport.objects.filter(pk=report.pk).exists())
+
+    def test_owner_edit_persists_updated_report_details(self):
+        report = self.create_report()
+        payload = self.report_payload()
+        payload['breed'] = 'Updated appearance'
+        payload['description'] = 'Updated details for the reported animal.'
+        payload['location_detail'] = 'Beside the town hall'
+
+        response = self.client.post(
+            reverse('report_edit', args=[report.pk]),
+            payload,
+        )
+        self.assertRedirects(
+            response,
+            reverse('report_detail', args=[report.pk]),
+            fetch_redirect_response=False,
+        )
+        report.refresh_from_db()
+        self.assertEqual(report.breed, 'Updated appearance')
+        self.assertEqual(report.description, payload['description'])
+        self.assertEqual(report.location_detail, payload['location_detail'])
 
     def test_edit_and_cancel_are_blocked_after_status_change(self):
         self.client.force_login(self.member)
@@ -229,3 +335,11 @@ class AnimalReportFeatureTests(TestCase):
         self.client.force_login(self.rescuer)
         response = self.client.get(reverse('report_list'))
         self.assertRedirects(response, reverse('rescuer_dashboard'))
+
+    @override_settings(DEBUG=False)
+    def test_missing_owned_report_returns_custom_not_found_page(self):
+        self.client.force_login(self.member)
+        response = self.client.get(reverse('report_detail', args=[999999]))
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, '404.html')
+        self.assertNotContains(response, 'Traceback', status_code=404)

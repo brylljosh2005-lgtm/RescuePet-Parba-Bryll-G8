@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.db.models import Q
 
@@ -29,7 +30,10 @@ class User(AbstractBaseUser, PermissionsMixin):
         RESCUER = 'rescuer', 'Rescuer'
 
     email = models.EmailField(unique=True)
-    full_name = models.CharField(max_length=150)
+    full_name = models.CharField(
+        max_length=150,
+        validators=[MinLengthValidator(2)],
+    )
     contact_number = models.CharField(max_length=30, blank=True)
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.COMMUNITY)
     date_created = models.DateTimeField(auto_now_add=True)
@@ -46,7 +50,11 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class AnimalCategory(models.Model):
-    name = models.CharField(max_length=30, unique=True)
+    name = models.CharField(
+        max_length=30,
+        unique=True,
+        validators=[MinLengthValidator(2)],
+    )
 
     class Meta:
         ordering = ('name',)
@@ -57,7 +65,11 @@ class AnimalCategory(models.Model):
 
 
 class Barangay(models.Model):
-    name = models.CharField(max_length=80, unique=True)
+    name = models.CharField(
+        max_length=80,
+        unique=True,
+        validators=[MinLengthValidator(2)],
+    )
 
     class Meta:
         ordering = ('name',)
@@ -101,13 +113,25 @@ class AnimalReport(models.Model):
         on_delete=models.PROTECT,
         related_name='animal_reports',
     )
-    breed = models.CharField(max_length=50, blank=True)
+    breed = models.CharField(
+        max_length=50,
+        blank=True,
+        validators=[MinLengthValidator(2)],
+    )
     animal_condition = models.CharField(
         max_length=20,
         choices=Condition.choices,
     )
-    description = models.TextField()
-    location_detail = models.CharField(max_length=200)
+    description = models.TextField(
+        validators=[
+            MinLengthValidator(10),
+            MaxLengthValidator(2000),
+        ],
+    )
+    location_detail = models.CharField(
+        max_length=200,
+        validators=[MinLengthValidator(5)],
+    )
     reported_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

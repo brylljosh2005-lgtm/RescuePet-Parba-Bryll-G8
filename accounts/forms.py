@@ -2,8 +2,9 @@ from django import forms
 from django.contrib.auth import password_validation
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
+from PIL import Image, UnidentifiedImageError
 
-from .models import AnimalReport, User
+from .models import AnimalCategory, AnimalReport, Barangay, User
 
 
 class MultipleFileInput(forms.ClearableFileInput):
@@ -11,6 +12,8 @@ class MultipleFileInput(forms.ClearableFileInput):
 
 
 class RegistrationForm(forms.ModelForm):
+    full_name = forms.CharField(min_length=2, max_length=150)
+    contact_number = forms.CharField(required=False, max_length=30)
     password = forms.CharField(min_length=8, widget=forms.PasswordInput)
     confirm_password = forms.CharField(min_length=8, widget=forms.PasswordInput)
 
@@ -28,6 +31,12 @@ class RegistrationForm(forms.ModelForm):
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError('An account with this email address already exists.')
         return email
+
+    def clean_full_name(self):
+        return self.cleaned_data['full_name'].strip()
+
+    def clean_contact_number(self):
+        return self.cleaned_data['contact_number'].strip()
 
     def clean(self):
         cleaned_data = super().clean()
@@ -53,6 +62,9 @@ class RegistrationForm(forms.ModelForm):
 
 
 class ProfileForm(forms.ModelForm):
+    full_name = forms.CharField(min_length=2, max_length=150)
+    contact_number = forms.CharField(required=False, max_length=30)
+
     class Meta:
         model = User
         fields = ('full_name', 'email', 'contact_number')
@@ -68,8 +80,21 @@ class ProfileForm(forms.ModelForm):
             raise forms.ValidationError('An account with this email address already exists.')
         return email
 
+    def clean_full_name(self):
+        return self.cleaned_data['full_name'].strip()
+
+    def clean_contact_number(self):
+        return self.cleaned_data['contact_number'].strip()
+
 
 class AnimalReportForm(forms.ModelForm):
+    breed = forms.CharField(required=False, min_length=2, max_length=50)
+    description = forms.CharField(
+        min_length=10,
+        max_length=2000,
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 5}),
+    )
+    location_detail = forms.CharField(min_length=5, max_length=200)
     photos = forms.FileField(
         required=False,
         label='Animal photos',
@@ -80,7 +105,11 @@ class AnimalReportForm(forms.ModelForm):
             'accept': 'image/jpeg,image/png,image/webp',
         }),
     )
-    remove_photo_ids = forms.CharField(required=False, widget=forms.HiddenInput())
+    remove_photo_ids = forms.CharField(
+        required=False,
+        max_length=100,
+        widget=forms.HiddenInput(),
+    )
 
     class Meta:
         model = AnimalReport
@@ -104,38 +133,70 @@ class AnimalReportForm(forms.ModelForm):
     def __init__(self, *args, uploaded_files=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.uploaded_files = uploaded_files or []
+        self.fields['category'].queryset = AnimalCategory.objects.order_by('name')
+        self.fields['barangay'].queryset = Barangay.objects.order_by('name')
+        for field in self.fields.values():
+            field.widget.attrs.setdefault('class', 'form-control')
 
     def clean_photos(self):
+        allowed_formats = {
+            'jpg': 'JPEG',
+            'jpeg': 'JPEG',
+            'png': 'PNG',
+            'webp': 'WEBP',
+        }
         for upload in self.uploaded_files:
             extension = upload.name.rsplit('.', 1)[-1].lower()
-            if extension not in {'jpg', 'jpeg', 'png', 'webp'}:
+            if extension not in allowed_formats:
                 raise forms.ValidationError(
                     f'{upload.name} has an unsupported image format.'
-                )
-            if upload.content_type not in {
-                'image/jpeg',
-                'image/png',
-                'image/webp',
-            }:
-                raise forms.ValidationError(
-                    f'{upload.name} is not a valid JPEG, PNG, or WebP image.'
                 )
             if upload.size > 5 * 1024 * 1024:
                 raise forms.ValidationError(
                     f'{upload.name} exceeds the 5 MB maximum file size.'
                 )
+            detected_format = None
+            try:
+                upload.seek(0)
+                with Image.open(upload) as image:
+                    detected_format = image.format
+                    image.verify()
+            except (
+                Image.DecompressionBombError,
+                OSError,
+                UnidentifiedImageError,
+            ) as error:
+                raise forms.ValidationError(
+                    f'{upload.name} is not a valid JPEG, PNG, or WebP image.'
+                ) from error
+            finally:
+                upload.seek(0)
+            if detected_format != allowed_formats[extension]:
+                raise forms.ValidationError(
+                    f'{upload.name} does not match its file extension.'
+                )
         return None
+
+    def clean_remove_photo_ids(self):
+        raw_ids = self.cleaned_data['remove_photo_ids'].strip()
+        if not raw_ids:
+            return []
+
+        values = [value.strip() for value in raw_ids.split(',')]
+        if any(not value.isdigit() for value in values):
+            raise forms.ValidationError('The selected photos are invalid.')
+
+        photo_ids = [int(value) for value in values]
+        if any(photo_id <= 0 or photo_id > 9223372036854775807 for photo_id in photo_ids):
+            raise forms.ValidationError('The selected photos are invalid.')
+        return list(dict.fromkeys(photo_ids))
 
     def clean(self):
         cleaned_data = super().clean()
         existing_count = 0
         if self.instance and self.instance.pk:
             existing_count = self.instance.photos.count()
-            removed_ids = [
-                value
-                for value in cleaned_data.get('remove_photo_ids', '').split(',')
-                if value
-            ]
+            removed_ids = cleaned_data.get('remove_photo_ids', [])
             removed_owned_count = self.instance.photos.filter(
                 pk__in=removed_ids
             ).count()

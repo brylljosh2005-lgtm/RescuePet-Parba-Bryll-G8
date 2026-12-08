@@ -33,7 +33,34 @@ if not SECRET_KEY:
 
 DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv('ALLOWED_HOSTS', '').split(',')
+    if host.strip()
+]
+for env_host in (
+    os.getenv('RENDER_EXTERNAL_HOSTNAME'),
+    os.getenv('RAILWAY_PUBLIC_DOMAIN'),
+    os.getenv('PYTHONANYWHERE_DOMAIN'),
+):
+    if env_host and env_host.strip() not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(env_host.strip())
+
+if DEBUG or not ALLOWED_HOSTS:
+    for local_host in ('127.0.0.1', 'localhost'):
+        if local_host not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(local_host)
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+for host in ALLOWED_HOSTS:
+    if host not in ('127.0.0.1', 'localhost') and not host.startswith('.'):
+        https_origin = f'https://{host}'
+        if https_origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(https_origin)
 
 
 # Application definition
@@ -50,6 +77,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -88,7 +116,7 @@ DATABASES = {
     'default': dj_database_url.config(
         env='DATABASE_URL',
         conn_max_age=600,
-        ssl_require=True,
+        ssl_require=os.getenv('DATABASE_SSL_REQUIRE', 'True').lower() == 'true',
     )
 }
 
@@ -127,10 +155,49 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+SUPABASE_URL = os.getenv('SUPABASE_URL', '').strip()
+SUPABASE_SERVICE_ROLE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '').strip()
+SUPABASE_STORAGE_BUCKET = (
+    os.getenv('SUPABASE_STORAGE_BUCKET', '').strip() or 'animal-reports'
+)
+USE_SUPABASE_STORAGE = bool(
+    SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY and SUPABASE_STORAGE_BUCKET
+)
+
+STORAGES = {
+    'default': {
+        'BACKEND': (
+            'accounts.storage.SupabaseStorage'
+            if USE_SUPABASE_STORAGE
+            else 'django.core.files.storage.FileSystemStorage'
+        ),
+    },
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+}
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+_IS_HOSTED = any(
+    os.getenv(var)
+    for var in ('RENDER', 'RAILWAY_ENVIRONMENT', 'PYTHONANYWHERE_DOMAIN')
+)
+if not DEBUG and (_IS_HOSTED or os.getenv('SECURE_COOKIES', 'False').lower() == 'true'):
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = os.getenv('SECURE_SSL_REDIRECT', 'True').lower() == 'true'
+    SECURE_HSTS_SECONDS = int(os.getenv('SECURE_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 AUTH_USER_MODEL = 'accounts.User'
 LOGIN_URL = 'login'
@@ -143,6 +210,11 @@ LOGOUT_REDIRECT_URL = 'login'
 
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': os.getenv(
+            'EMAIL_BACKEND',
+            'django.core.mail.backends.console.EmailBackend'
+            if DEBUG
+            else 'django.core.mail.backends.smtp.EmailBackend',
+        ),
     },
 }

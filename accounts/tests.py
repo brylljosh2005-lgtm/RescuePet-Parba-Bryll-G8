@@ -1,7 +1,19 @@
+from io import BytesIO, StringIO
+import errno
+import json
+import tempfile
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
+
+from django.core.exceptions import ImproperlyConfigured
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.urls import reverse
-from django.core.files.uploadedfile import SimpleUploadedFile
 import base64
+
+from .storage import SupabaseStorage
 
 from .models import (
     AnimalCategory,
@@ -171,6 +183,23 @@ class AnimalReportFeatureTests(TestCase):
         self.assertEqual(report.rescue_case.status.name, 'Reported')
         self.assertEqual(report.photos.count(), 2)
         self.assertEqual(RescueCase.objects.filter(report=report).count(), 1)
+
+    @patch(
+        'accounts.views.ReportPhoto.objects.create',
+        side_effect=OSError('Supabase upload failed'),
+    )
+    def test_create_shows_storage_error_instead_of_server_error(self, mock_create):
+        self.client.force_login(self.member)
+        payload = self.report_payload()
+        payload['photos'] = [self.image()]
+
+        response = self.client.post(reverse('report_create'), payload)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'The photos could not be uploaded')
+        self.assertFalse(AnimalReport.objects.exists())
+        self.assertFalse(RescueCase.objects.exists())
+        mock_create.assert_called_once()
 
     def test_report_cannot_have_more_than_five_photos(self):
         self.client.force_login(self.member)
@@ -343,3 +372,153 @@ class AnimalReportFeatureTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertTemplateUsed(response, '404.html')
         self.assertNotContains(response, 'Traceback', status_code=404)
+
+    @override_settings(DEBUG=False)
+    def test_unknown_url_returns_custom_404_page(self):
+        response = self.client.get('/this-route-does-not-exist/')
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, '404.html')
+        self.assertNotContains(response, 'Traceback', status_code=404)
+
+
+class SupabaseStorageTests(TestCase):
+    @override_settings(
+        SUPABASE_URL='',
+        SUPABASE_SERVICE_ROLE_KEY='',
+        SUPABASE_STORAGE_BUCKET='',
+    )
+    def test_requires_configuration(self):
+        with self.assertRaises(ImproperlyConfigured):
+            SupabaseStorage(supabase_url='', service_role_key='', bucket='')
+
+    def test_url_and_path_validation(self):
+        storage = SupabaseStorage(
+            supabase_url='https://demo.supabase.co/',
+            service_role_key='secret-key',
+            bucket='animal-reports',
+        )
+        self.assertEqual(
+            storage.url('animal_reports/2026/12/cat photo.png'),
+            'https://demo.supabase.co/storage/v1/object/public/animal-reports/animal_reports/2026/12/cat%20photo.png',
+        )
+        with self.assertRaises(ValueError):
+            storage.url('../etc/passwd')
+
+    @patch('accounts.storage.urlopen')
+    def test_save_exists_and_delete(self, mock_urlopen):
+        storage = SupabaseStorage(
+            supabase_url='https://demo.supabase.co',
+            service_role_key='secret-key',
+            bucket='animal-reports',
+        )
+        ok_resp = MagicMock()
+        ok_resp.__enter__.return_value = ok_resp
+        ok_resp.__exit__.return_value = False
+        mock_urlopen.return_value = ok_resp
+
+        saved_name = storage._save(
+            'animal_reports/2026/12/pet.png',
+            ContentFile(b'pngdata', name='pet.png'),
+        )
+        self.assertEqual(saved_name, 'animal_reports/2026/12/pet.png')
+        self.assertTrue(storage.exists(saved_name))
+        storage.delete(saved_name)
+
+        mock_urlopen.side_effect = HTTPError(
+            url='https://demo.supabase.co',
+            code=404,
+            msg='Not Found',
+            hdrs=None,
+            fp=BytesIO(b''),
+        )
+        self.assertFalse(storage.exists(saved_name))
+        storage.delete(saved_name)
+
+    @patch('accounts.storage.urlopen')
+    def test_save_creates_public_bucket_when_missing(self, mock_urlopen):
+        storage = SupabaseStorage(
+            supabase_url='https://demo.supabase.co',
+            service_role_key='secret-key',
+            bucket='animal-reports',
+        )
+        missing_bucket = HTTPError(
+            url='https://demo.supabase.co/storage/v1/object/animal-reports/pet.png',
+            code=404,
+            msg='Not Found',
+            hdrs=None,
+            fp=BytesIO(b'{"message":"Bucket not found"}'),
+        )
+        ok_resp = MagicMock()
+        ok_resp.__enter__.return_value = ok_resp
+        ok_resp.__exit__.return_value = False
+        mock_urlopen.side_effect = [missing_bucket, ok_resp, ok_resp]
+
+        saved_name = storage._save(
+            'pet.png',
+            ContentFile(b'pngdata', name='pet.png'),
+        )
+
+        self.assertEqual(saved_name, 'pet.png')
+        self.assertEqual(mock_urlopen.call_count, 3)
+        create_request = mock_urlopen.call_args_list[1].args[0]
+        self.assertEqual(
+            create_request.full_url,
+            'https://demo.supabase.co/storage/v1/bucket',
+        )
+        self.assertEqual(
+            json.loads(create_request.data),
+            {'id': 'animal-reports', 'name': 'animal-reports', 'public': True},
+        )
+        self.assertEqual(create_request.get_header('Connection'), 'close')
+        self.assertIn('context', mock_urlopen.call_args_list[1].kwargs)
+
+    @patch('accounts.storage.time.sleep')
+    @patch('accounts.storage.urlopen')
+    def test_save_retries_transient_connection_reset(
+        self,
+        mock_urlopen,
+        mock_sleep,
+    ):
+        storage = SupabaseStorage(
+            supabase_url='https://demo.supabase.co',
+            service_role_key='secret-key',
+            bucket='animal-reports',
+        )
+        ok_resp = MagicMock()
+        ok_resp.__enter__.return_value = ok_resp
+        ok_resp.__exit__.return_value = False
+        mock_urlopen.side_effect = [
+            URLError(ConnectionResetError(errno.ECONNRESET, 'Connection reset')),
+            ok_resp,
+        ]
+
+        saved_name = storage._save(
+            'pet.png',
+            ContentFile(b'pngdata', name='pet.png'),
+        )
+
+        self.assertEqual(saved_name, 'pet.png')
+        self.assertEqual(mock_urlopen.call_count, 2)
+        mock_sleep.assert_called_once_with(0.5)
+
+
+class SeedDemoDataCommandTests(TestCase):
+    def test_seed_demo_data_creates_roles_and_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with override_settings(MEDIA_ROOT=tmpdir):
+                out = StringIO()
+                call_command('seed_demo_data', stdout=out)
+                call_command('seed_demo_data', stdout=out)
+
+        self.assertTrue(
+            User.objects.filter(email='member@rescuepet.local', role=User.Role.COMMUNITY).exists()
+        )
+        self.assertTrue(
+            User.objects.filter(email='rescuer@rescuepet.local', role=User.Role.RESCUER).exists()
+        )
+        self.assertTrue(
+            User.objects.filter(email='admin@rescuepet.local', is_superuser=True).exists()
+        )
+        member = User.objects.get(email='member@rescuepet.local')
+        self.assertEqual(AnimalReport.objects.filter(reporter=member).count(), 3)
+        self.assertEqual(ReportPhoto.objects.filter(report__reporter=member).count(), 3)

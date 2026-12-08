@@ -11,6 +11,8 @@ Rescue Pet is a Django full-stack community animal rescue and adoption coordinat
 - dj-database-url
 - python-dotenv
 - Pillow
+- gunicorn
+- whitenoise
 
 ## Setup on Windows
 
@@ -46,7 +48,7 @@ The pilot lookup migration preloads:
 - Placeholder barangays: three clearly labeled `Barangay Placeholder` entries until the real pilot barangays are added
 - Case statuses: Reported, Rescued, Fostered, Adopted
 
-Uploaded images are stored under `media/animal_reports/` in the local Django media directory. Update the media storage backend and environment configuration when moving files to Supabase Storage. Database records and photo relationships remain in PostgreSQL.
+Uploaded images are stored under `media/animal_reports/` in local development when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are unset. In production, configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_STORAGE_BUCKET` (public Supabase Storage bucket) so `accounts.storage.SupabaseStorage` persists all uploaded photos across cloud redeploys. Database records and photo relationships remain in PostgreSQL.
 
 ## Supabase PostgreSQL
 
@@ -93,3 +95,23 @@ On Windows, you can invoke the virtual-environment interpreter directly:
 Django creates a PostgreSQL test database, so the configured database user must be allowed to create databases. If the test database already exists and you want to reuse it, run `python manage.py test --keepdb`.
 
 Do not commit `.env` or database credentials.
+
+## Production Deployment (Render + Supabase)
+
+1. In **Supabase**, create a public Storage bucket (default name: `animal-reports`) and copy your **Project URL** (`SUPABASE_URL`), **Service Role Key** (`SUPABASE_SERVICE_ROLE_KEY`), and **PostgreSQL Pooler URL** (`DATABASE_URL`).
+2. Create a **Render Web Service** connected to the `main` branch:
+   - **Build Command**: `./build.sh`
+   - **Start Command**: `gunicorn config.wsgi:application`
+3. Set the required environment variables on Render:
+   - `DEBUG=False`
+   - `SECRET_KEY=<random-secret-key>`
+   - `DATABASE_URL=<supabase-postgresql-url>`
+   - `SUPABASE_URL=<supabase-project-url>`
+   - `SUPABASE_SERVICE_ROLE_KEY=<supabase-service-role-key>`
+   - `SUPABASE_STORAGE_BUCKET=animal-reports`
+   - `ALLOWED_HOSTS=<your-service>.onrender.com` *(optional on Render; `RENDER_EXTERNAL_HOSTNAME` is also read automatically)*
+   - `CSRF_TRUSTED_ORIGINS=https://<your-service>.onrender.com` *(optional; derived automatically from `ALLOWED_HOSTS`)*
+4. `build.sh` runs `collectstatic`, applies all `migrate` migrations, and runs `python manage.py seed_demo_data` to create working test accounts and sample reports:
+   - Community Member: `member@rescuepet.local` / `RescuePetUser123!`
+   - Rescuer: `rescuer@rescuepet.local` / `RescuePetRescuer123!`
+   - Admin: `admin@rescuepet.local` / `RescuePetAdmin123!`

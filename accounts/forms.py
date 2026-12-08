@@ -203,9 +203,8 @@ class AnimalReportForm(forms.ModelForm):
             existing_count -= removed_owned_count
 
         final_photo_count = existing_count + len(self.uploaded_files)
-        if self.instance and not self.instance.pk and not self.uploaded_files:
-            self.add_error('photos', 'At least one animal photo is required.')
-        elif not self.instance.pk and not self.uploaded_files:
+        is_new_report = not (self.instance and self.instance.pk)
+        if is_new_report and not self.uploaded_files:
             self.add_error('photos', 'At least one animal photo is required.')
         if final_photo_count > 5:
             self.add_error(

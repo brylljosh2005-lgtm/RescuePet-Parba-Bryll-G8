@@ -163,7 +163,9 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 SUPABASE_URL = os.getenv('SUPABASE_URL', '').strip()
 SUPABASE_SERVICE_ROLE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '').strip()
-SUPABASE_STORAGE_BUCKET = os.getenv('SUPABASE_STORAGE_BUCKET', 'animal-reports').strip()
+SUPABASE_STORAGE_BUCKET = (
+    os.getenv('SUPABASE_STORAGE_BUCKET', '').strip() or 'animal-reports'
+)
 USE_SUPABASE_STORAGE = bool(
     SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY and SUPABASE_STORAGE_BUCKET
 )

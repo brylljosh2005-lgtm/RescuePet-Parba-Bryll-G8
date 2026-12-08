@@ -1,3 +1,4 @@
+import logging
 from functools import wraps
 
 from django.contrib import messages
@@ -9,6 +10,9 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .forms import AnimalReportForm, ProfileForm, RegistrationForm
 from .models import AnimalReport, CaseStatus, RescueCase, ReportPhoto, User
+
+
+logger = logging.getLogger(__name__)
 
 
 @require_http_methods(['GET', 'POST'])
@@ -30,7 +34,7 @@ def register(request):
 @require_http_methods(['GET', 'POST'])
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect('home')
+        return redirect('dashboard_redirect')
     if request.method == 'POST':
         email = request.POST.get('email', '').strip().lower()
         password = request.POST.get('password', '')
@@ -147,6 +151,12 @@ def report_create(request):
             except CaseStatus.DoesNotExist:
                 form.add_error(None, 'The Reported case status is not configured.')
                 messages.error(request, 'The report could not be submitted. Please try again later.')
+            except OSError:
+                logger.exception('Could not upload report photos to storage')
+                form.add_error(
+                    'photos',
+                    'The photos could not be uploaded. Please try again later.',
+                )
             else:
                 messages.success(request, 'Your animal report has been submitted.')
                 return redirect('report_detail', pk=report.pk)
